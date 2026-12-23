@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signedIn(){return request.auth != null;}
+  function isAdmin(){return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));}
+  function ownsCourse(courseId){return signedIn() && exists(/databases/$(database)/documents/entitlements/$(request.auth.uid + '_' + courseId));}
+  match /studentProfiles/{uid}{allow read,write:if signedIn() && request.auth.uid==uid;}
+  match /admins/{uid}{allow read:if signedIn() && request.auth.uid==uid;allow write:if false;}
+  match /courses/{id}{allow read:if true;allow write:if isAdmin();}
+  match /lessonsPublic/{id}{allow read:if true;allow write:if isAdmin();}
+  match /lessonsPrivate/{id}{allow read:if isAdmin() || (signedIn() && ownsCourse(resource.data.courseId));allow write:if isAdmin();}
+  match /settings/{id}{allow read:if id=='payment';allow write:if isAdmin();}
+  match /paymentRequests/{id}{
+   allow create:if signedIn() && request.resource.data.uid==request.auth.uid && request.resource.data.status=='pending'
+    && get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.price==request.resource.data.amount;
+   allow read:if isAdmin() || (signedIn() && resource.data.uid==request.auth.uid);
+   allow update,delete:if isAdmin();
+  }
+  match /entitlements/{id}{allow read:if isAdmin() || (signedIn() && resource.data.uid==request.auth.uid);allow create,update:if isAdmin();allow delete:if isAdmin();}
+ }
+}
