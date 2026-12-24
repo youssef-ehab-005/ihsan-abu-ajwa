@@ -7,21 +7,21 @@ $("savePayment").onclick=async()=>{try{await setDoc(doc(db,"settings","payment")
 $("courseForm").onsubmit=async e=>{e.preventDefault();const id=String(Date.now());const c={title:$("courseTitle").value.trim(),stage:$("courseStage").value.trim(),grade:$("courseGrade").value.trim(),section:$("courseSection").value.trim(),description:$("courseDescription").value.trim(),price:Number($("coursePrice").value)||0};await setDoc(doc(db,"courses",id),c);e.target.reset();loadCourses()};
 async function loadCourses(){const s=await getDocs(collection(db,"courses"));const cs=s.docs.map(d=>({id:d.id,...d.data()}));$("lessonCourse").innerHTML=cs.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.title)+"</option>").join("");$("adminCourses").innerHTML=cs.map(c=>'<p class="row">'+esc(c.title)+" — "+Number(c.price||0)+' جنيه <button data-del="'+esc(c.id)+'">حذف</button></p>').join("")||"لا توجد كورسات";$("adminCourses").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("حذف الكورس؟")){await deleteDoc(doc(db,"courses",b.dataset.del));loadCourses()}})}
 
-async function lessonFileRequest(action,{lessonId,path,file}={}){
+async function lessonFileRequest(action,{lessonId,path,...extra}={}){
  const token=await auth.currentUser.getIdToken(true);
- const headers={Authorization:"Bearer "+token};let url="/api/lesson-file",body;
- if(action==="upload"){url+="?lessonId="+encodeURIComponent(lessonId);headers["Content-Type"]=file.type;body=file}
- else{headers["Content-Type"]="application/json";body=JSON.stringify({action,lessonId,path})}
- const response=await fetch(url,{method:"POST",headers,body});const result=await response.json();
- if(!response.ok)throw new Error(result.error||"تعذر تنفيذ العملية على ملف الدرس");return result;
+ const response=await fetch("/api/lesson-file",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,lessonId,path,...extra})});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.detail||result.error||"تعذر تنفيذ العملية على ملف الدرس");return result;
 }
 async function putLessonFile(lessonId,file){
  if(!file)return null;
  const ok=["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","image/jpeg","image/png","image/webp"];
  if(!ok.includes(file.type))throw new Error("نوع الملف غير مدعوم. استخدم PDF أو Word أو صورة.");
  if(file.size>8*1024*1024)throw new Error("الحد الأقصى 8 ميجابايت.");
- const result=await lessonFileRequest("upload",{lessonId,file});
- return {filePath:result.path,fileName:file.name,fileType:file.type,fileSize:file.size};
+ const signed=await lessonFileRequest("create-upload",{lessonId,fileType:file.type,fileSize:file.size});
+ const uploaded=await fetch(signed.signedUrl,{method:"PUT",headers:{"Content-Type":file.type},body:file});
+ if(!uploaded.ok){const detail=await uploaded.text();console.error("Direct lesson upload failed",uploaded.status,detail);throw new Error("فشل رفع الملف إلى التخزين ("+uploaded.status+"): "+detail.slice(0,180))}
+ return {filePath:signed.path,fileName:file.name,fileType:file.type,fileSize:file.size};
 }
 $("lessonForm").onsubmit=async e=>{
  e.preventDefault();const id=String(Date.now()),courseId=$("lessonCourse").value,url=$("lessonUrl").value.trim();
