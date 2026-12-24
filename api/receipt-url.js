@@ -1,4 +1,3 @@
-const FIREBASE_API_KEY = "AIzaSyAooCQqdHz6f1RlQoM3KqLUFxCjeL-933";
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
 
@@ -20,7 +19,7 @@ async function getFirebaseUser(req) {
     const publicKey = require("crypto").createPublicKey({key:jwk, format:"jwk"});
     const valid = require("crypto").verify("RSA-SHA256", Buffer.from(parts[0]+"."+parts[1]), publicKey, Buffer.from(parts[2], "base64url"));
     const now = Math.floor(Date.now()/1000);
-    if (!valid || claims.aud !== "mohamed-atya" || claims.iss !== "https://securetoken.google.com/mohamed-atya" ||
+    if (!valid || claims.aud !== (process.env.FIREBASE_PROJECT_ID || "ihsan-abu-ajwa") || claims.iss !== `https://securetoken.google.com/${process.env.FIREBASE_PROJECT_ID || "ihsan-abu-ajwa"}` ||
         !claims.sub || claims.sub.length > 128 || !claims.exp || claims.exp <= now ||
         !claims.iat || claims.iat > now + 60) return null;
     return {localId:claims.sub, email:claims.email || ""};
@@ -41,7 +40,7 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({error:"invalid_path"});
   }
   try {
-    const adminCheck = await fetch(`https://firestore.googleapis.com/v1/projects/mohamed-atya/databases/(default)/documents/admins/${encodeURIComponent(user.localId)}`, {
+    const adminCheck = await fetch(`https://firestore.googleapis.com/v1/projects/${process.env.FIREBASE_PROJECT_ID || "ihsan-abu-ajwa"}/databases/(default)/documents/admins/${encodeURIComponent(user.localId)}`, {
       headers:{Authorization:`Bearer ${req.headers.authorization.slice(7)}`}
     });
     if (adminCheck.status === 404 || adminCheck.status === 403) return res.status(403).json({error:"admin_only"});
