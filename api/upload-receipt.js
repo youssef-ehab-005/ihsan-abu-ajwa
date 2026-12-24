@@ -52,7 +52,7 @@ module.exports = async function handler(req, res) {
     const path = `${user.localId}/${Date.now()}-${require("crypto").randomUUID()}.${ext}`;
     const upload = await fetch(`${SUPABASE_URL}/storage/v1/object/payment-receipts/${path.split("/").map(encodeURIComponent).join("/")}`, {
       method:"POST",
-      headers:{"apikey":SUPABASE_SECRET_KEY,"Authorization":`Bearer ${SUPABASE_SECRET_KEY}`,"Content-Type":contentType,"x-upsert":"false"},
+      headers:{"apikey":SUPABASE_SECRET_KEY,"Content-Type":contentType,"x-upsert":"false"},
       body:Buffer.concat(chunks)
     });
     if (!upload.ok) {
