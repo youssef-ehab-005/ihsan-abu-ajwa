@@ -1,4 +1,4 @@
-const SUPABASE_URL=process.env.SUPABASE_URL;
+const SUPABASE_URL=(process.env.SUPABASE_URL||"").trim().replace(/^[-–—]\\s*/,"").replace(/\\/+$/,"");
 const SUPABASE_SECRET_KEY=process.env.SUPABASE_SECRET_KEY;
 const BUCKET="Lesson-files";
 const MAX_SIZE=8*1024*1024;
@@ -14,7 +14,7 @@ async function isAdmin(user){return !!(await firestoreDoc("admins/"+encodeURICom
 function safePath(path,id){return /^[A-Za-z0-9_-]{1,128}$/.test(id)&&!!path&&!path.includes("..")&&!path.startsWith("/")&&path.startsWith(id+"/")&&path.split("/").length===2}
 module.exports=async function handler(req,res){
  if(req.method!=="POST")return res.status(405).json({error:"method_not_allowed"});
- if(!SUPABASE_URL||!SUPABASE_SECRET_KEY)return res.status(500).json({error:"storage_not_configured"});
+ if(!SUPABASE_URL||!SUPABASE_SECRET_KEY)return res.status(500).json({error:"storage_not_configured"});\n try{new URL(SUPABASE_URL)}catch{return res.status(500).json({error:"invalid_supabase_url",detail:"Check SUPABASE_URL in Vercel. It must start with https:// and contain no leading dash or spaces."})}
  const user=await getFirebaseUser(req);if(!user)return res.status(401).json({error:"unauthorized"});
  try{
   const raw=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>64*1024)return res.status(413).json({error:"request_too_large"});raw.push(chunk)}
