@@ -12,17 +12,40 @@ async function loadExamCourses() {
   const s = await getDocs(collection(db,"courses"));
   $("examCourse").innerHTML = s.docs.map(d => '<option value="'+esc(d.id)+'">'+esc(d.data().title || d.id)+'</option>').join("");
 }
-function parseQuestions() {
-  let q; try { q=JSON.parse($("examQuestions").value); } catch { throw new Error("صيغة الأسئلة JSON غير صحيحة."); }
-  return q;
+let questionCounter=0;
+function addQuestion(){
+ const id=++questionCounter;
+ const card=document.createElement("div");card.className="question-card";card.dataset.questionId=id;
+ card.innerHTML='<button type="button" class="remove-question btn outline">حذف السؤال</button><h4>السؤال '+id+'</h4><label>نص السؤال<textarea class="q-prompt" rows="2" required placeholder="اكتب السؤال هنا..."></textarea></label><div class="grid"><label>نوع السؤال<select class="q-type"><option value="mcq">اختيار من متعدد</option><option value="tf">صح أو خطأ</option></select></label><label>الدرجة<input class="q-points" type="number" min="1" max="100" value="1" required></label></div><div class="q-mcq"><label>الاختيارات — حدد الإجابة الصحيحة</label><div class="question-options">'+[0,1,2,3].map(i=>'<div class="correct-choice"><input type="radio" class="q-correct" name="correct-'+id+'" value="'+i+'" '+(i===0?'checked':'')+'><input class="q-option" data-option="'+i+'" placeholder="الاختيار '+(i+1)+'" '+(i<2?'required':'')+'></div>').join("")+'</div></div><div class="q-tf hidden"><label>الإجابة الصحيحة<select class="q-tf-answer"><option value="true">صح</option><option value="false">خطأ</option></select></label></div>';
+ card.querySelector(".q-type").onchange=e=>{card.querySelector(".q-mcq").classList.toggle("hidden",e.target.value!=="mcq");card.querySelector(".q-tf").classList.toggle("hidden",e.target.value!=="tf");};
+ card.querySelector(".remove-question").onclick=()=>{card.remove();renumberQuestions();};
+ $("examQuestionList").appendChild(card);renumberQuestions();
 }
+function renumberQuestions(){document.querySelectorAll("#examQuestionList .question-card h4").forEach((h,i)=>h.textContent="السؤال "+(i+1));}
+function parseQuestions(){
+ const cards=[...document.querySelectorAll("#examQuestionList .question-card")];
+ if(!cards.length)throw new Error("أضف سؤالًا واحدًا على الأقل.");
+ return cards.map((card,i)=>{
+  const type=card.querySelector(".q-type").value,prompt=card.querySelector(".q-prompt").value.trim(),points=Number(card.querySelector(".q-points").value)||1;
+  if(!prompt)throw new Error("اكتب نص السؤال رقم "+(i+1)+".");
+  if(type==="tf")return {type:"tf",prompt,answer:card.querySelector(".q-tf-answer").value==="true",points};
+  const inputs=[...card.querySelectorAll(".q-option")],options=inputs.map(x=>x.value.trim());
+  if(options[0]===""||options[1]==="")throw new Error("اكتب اختيارين على الأقل للسؤال "+(i+1)+".");
+  const correct=card.querySelector(".q-correct:checked");
+  if(!correct||!options[Number(correct.value)])throw new Error("حدد إجابة صحيحة موجودة للسؤال "+(i+1)+".");
+  const filtered=options.filter(Boolean),originalIndex=Number(correct.value),answer=options.slice(0,originalIndex).filter(Boolean).length;
+  return {type:"mcq",prompt,options:filtered,answer,points};
+ });
+}
+$("addExamQuestion").onclick=addQuestion;
+addQuestion();
 $("examForm").onsubmit = async e => {
   e.preventDefault();
   const msg=$("examMessage"); msg.textContent="جارٍ إنشاء الامتحان...";
   try {
     const x=await api("admin-create",{title:$("examTitle").value.trim(),courseId:$("examCourse").value,durationMinutes:Number($("examDuration").value),maxAttempts:Number($("examAttempts").value),startAt:$("examStart").value ? new Date($("examStart").value).toISOString() : null,endAt:$("examEnd").value ? new Date($("examEnd").value).toISOString() : null,published:$("examPublished").checked,questions:parseQuestions()});
     msg.textContent="تم إنشاء الامتحان بنجاح. رقم الامتحان: "+x.examId;
-    e.target.reset(); $("examAttempts").value="1"; $("examDuration").value="30"; $("examPublished").checked=true;
+    e.target.reset(); $("examAttempts").value="1"; $("examDuration").value="30"; $("examPublished").checked=true; $("examQuestionList").innerHTML="";questionCounter=0;addQuestion();
     loadExams();
   } catch(err) { msg.textContent="تعذر إنشاء الامتحان: "+err.message; }
 };
