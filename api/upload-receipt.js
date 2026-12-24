@@ -1,4 +1,4 @@
-const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_URL = (process.env.SUPABASE_URL || "").trim().replace(/^[-–—]\s*/, "").trim().replace(/\/+$/, "");
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
 const MAX_SIZE = 8 * 1024 * 1024;
 const TYPES = new Set(["image/jpeg","image/png","image/webp","application/pdf"]);
