@@ -1,4 +1,6 @@
-const SUPABASE_URL=(process.env.SUPABASE_URL||"").trim().replace(/^[-–—]\s*/,"").trim().replace(/\/+$/,"");
+let SUPABASE_URL=(process.env.SUPABASE_URL||"").trim();
+while (SUPABASE_URL.startsWith("-") || SUPABASE_URL.startsWith("–") || SUPABASE_URL.startsWith("—")) SUPABASE_URL=SUPABASE_URL.slice(1).trimStart();
+while (SUPABASE_URL.endsWith("/")) SUPABASE_URL=SUPABASE_URL.slice(0,-1);
 const SUPABASE_SECRET_KEY=process.env.SUPABASE_SECRET_KEY;
 const BUCKET="Lesson-files";
 const MAX_SIZE=8*1024*1024;
@@ -14,7 +16,8 @@ async function isAdmin(user){return !!(await firestoreDoc("admins/"+encodeURICom
 function safePath(path,id){return /^[A-Za-z0-9_-]{1,128}$/.test(id)&&!!path&&!path.includes("..")&&!path.startsWith("/")&&path.startsWith(id+"/")&&path.split("/").length===2}
 module.exports=async function handler(req,res){
  if(req.method!=="POST")return res.status(405).json({error:"method_not_allowed"});
- if(!SUPABASE_URL||!SUPABASE_SECRET_KEY)return res.status(500).json({error:"storage_not_configured"});\n try{new URL(SUPABASE_URL)}catch{return res.status(500).json({error:"invalid_supabase_url",detail:"Check SUPABASE_URL in Vercel. It must start with https:// and contain no leading dash or spaces."})}
+ if(!SUPABASE_URL||!SUPABASE_SECRET_KEY)return res.status(500).json({error:"storage_not_configured"});
+ try{new URL(SUPABASE_URL)}catch{return res.status(500).json({error:"invalid_supabase_url",detail:"Check SUPABASE_URL in Vercel. It must start with https:// and contain no leading dash or spaces."})}
  const user=await getFirebaseUser(req);if(!user)return res.status(401).json({error:"unauthorized"});
  try{
   const raw=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>64*1024)return res.status(413).json({error:"request_too_large"});raw.push(chunk)}
@@ -38,8 +41,10 @@ module.exports=async function handler(req,res){
    if(!returnedUrl)return res.status(502).json({error:"signed_upload_url_missing",detail:"Supabase did not return a signed upload URL."});
    let signedUrl;
    try{
-    const storageBase=SUPABASE_URL.replace(/\\/+$/,"")+"/storage/v1";
-    signedUrl=/^https?:\\/\\//i.test(returnedUrl)?new URL(returnedUrl).toString():new URL(storageBase+returnedUrl).toString();
+    const storageBase=SUPABASE_URL+"/storage/v1";
+    const isAbsolute=returnedUrl.startsWith("https://")||returnedUrl.startsWith("http://");
+    const relativeUrl=returnedUrl.startsWith("/")?returnedUrl:"/"+returnedUrl;
+    signedUrl=isAbsolute?new URL(returnedUrl).toString():new URL(storageBase+relativeUrl).toString();
    }catch(parseError){
     console.error("Invalid Supabase signed upload URL",JSON.stringify({returnedUrl,projectUrl:SUPABASE_URL}),parseError.message);
     return res.status(502).json({error:"invalid_signed_upload_url",detail:"Supabase returned an invalid signed upload URL."});
