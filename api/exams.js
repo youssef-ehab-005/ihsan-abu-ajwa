@@ -77,8 +77,9 @@ module.exports = async function handler(req, res) {
       }
       if (action === "admin-results") {
         const examId = String(body.examId || "");
-        const snap = await db.collection("examAttempts").where("examId", "==", examId).orderBy("submittedAt", "desc").limit(200).get();
-        return send(res, 200, { results: snap.docs.map(d => { const x = d.data(); return { id: d.id, studentName: x.studentName || x.email || x.uid, email: x.email || "", score: x.score, totalPoints: x.totalPoints, submittedAt: x.submittedAt?.toDate?.().toISOString() || null, status: x.status }; }) });
+        const snap = await db.collection("examAttempts").where("examId", "==", examId).limit(500).get();
+        const results = snap.docs.map(d => { const x = d.data(); return { id: d.id, studentName: x.studentName || x.email || x.uid, email: x.email || "", score: x.score, totalPoints: x.totalPoints, submittedAt: x.submittedAt?.toDate?.().toISOString() || null, status: x.status }; }).sort((a,b) => String(b.submittedAt || "").localeCompare(String(a.submittedAt || "")));
+        return send(res, 200, { results });
       }
       if (action === "admin-toggle") {
         const ref = db.collection("exams").doc(String(body.examId || ""));
@@ -91,14 +92,15 @@ module.exports = async function handler(req, res) {
     if (action === "student-list") {
       const courseId = String(body.courseId || "");
       if (!(await owns(db, user.uid, courseId))) return send(res, 403, { error: "course_access_required" });
-      const snap = await db.collection("exams").where("courseId", "==", courseId).where("published", "==", true).get();
+      const snap = await db.collection("exams").where("courseId", "==", courseId).get();
       const now = Date.now();
       const exams = [];
       for (const d of snap.docs) {
         const x = d.data(), start = x.startAt?.toMillis?.() || 0, end = x.endAt?.toMillis?.() || 0;
-        if ((start && now < start) || (end && now > end)) continue;
-        const attempts = await db.collection("examAttempts").where("examId", "==", d.id).where("uid", "==", user.uid).get();
-        exams.push({ id: d.id, title: x.title, durationMinutes: x.durationMinutes, totalPoints: x.totalPoints, questionCount: x.questionCount, attemptsUsed: attempts.size, maxAttempts: x.maxAttempts });
+        if (!x.published || (start && now < start) || (end && now > end)) continue;
+        const attempts = await db.collection("examAttempts").where("examId", "==", d.id).get();
+        const attemptsUsed = attempts.docs.filter(a => a.data().uid === user.uid).length;
+        exams.push({ id: d.id, title: x.title, durationMinutes: x.durationMinutes, totalPoints: x.totalPoints, questionCount: x.questionCount, attemptsUsed, maxAttempts: x.maxAttempts });
       }
       return send(res, 200, { exams });
     }
@@ -109,8 +111,8 @@ module.exports = async function handler(req, res) {
       if (!exam.published || !(await owns(db, user.uid, exam.courseId))) return send(res, 403, { error: "course_access_required" });
       const now = Date.now(), start = exam.startAt?.toMillis?.() || 0, end = exam.endAt?.toMillis?.() || 0;
       if ((start && now < start) || (end && now > end)) return send(res, 403, { error: "exam_not_available" });
-      const previous = await db.collection("examAttempts").where("examId", "==", examId).where("uid", "==", user.uid).get();
-      if (previous.size >= exam.maxAttempts) return send(res, 403, { error: "attempt_limit_reached" });
+      const previous = await db.collection("examAttempts").where("examId", "==", examId).get();
+      if (previous.docs.filter(d => d.data().uid === user.uid).length >= exam.maxAttempts) return send(res, 403, { error: "attempt_limit_reached" });
       const attempt = db.collection("examAttempts").doc();
       const questions = exam.questions.map(q => q.type === "mcq" ? { type: q.type, prompt: q.prompt, options: q.options, points: q.points } : { type: q.type, prompt: q.prompt, points: q.points });
       await attempt.set({ examId, courseId: exam.courseId, uid: user.uid, email: user.email || "", studentName: user.name || user.email || "", startedAt: a.firestore.Timestamp.now(), expiresAt: a.firestore.Timestamp.fromMillis(now + exam.durationMinutes * 60000), status: "in_progress", answers: {}, score: null, totalPoints: exam.totalPoints });
