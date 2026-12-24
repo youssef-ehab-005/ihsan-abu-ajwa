@@ -5,7 +5,7 @@ module.exports = function handler(req, res) {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "method_not_allowed" });
   }
-  const url = process.env.SUPABASE_URL;
+  const url = (process.env.SUPABASE_URL || "").trim().replace(/^[-–—]\s*/, "").trim().replace(/\/+$/, "");
   const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
   if (!url || !publishableKey) {
     return res.status(503).json({ error: "supabase_public_config_missing" });
