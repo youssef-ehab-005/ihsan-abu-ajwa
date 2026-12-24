@@ -50,7 +50,7 @@ module.exports = async function handler(req, res) {
     }
     const signed = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/payment-receipts/${path.split("/").map(encodeURIComponent).join("/")}`, {
       method:"POST",
-      headers:{"apikey":SUPABASE_SECRET_KEY,"Authorization":`Bearer ${SUPABASE_SECRET_KEY}`,"Content-Type":"application/json"},
+      headers:{"apikey":SUPABASE_SECRET_KEY,"Content-Type":"application/json"},
       body:JSON.stringify({expiresIn:60})
     });
     if (!signed.ok) {
