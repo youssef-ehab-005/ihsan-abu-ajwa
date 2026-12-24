@@ -1,4 +1,4 @@
-import { auth, db, collection, getDocs } from "./firebase-client.js";
+import { auth, db, collection, getDocs, onAuthStateChanged } from "./firebase-client.js";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(action, data={}) {
@@ -36,5 +36,4 @@ async function loadExams() {
   } catch(e) { $("examList").textContent="تعذر تحميل الامتحانات: "+e.message; }
 }
 $("refreshExams").onclick=loadExams;
-loadExamCourses().catch(e=>$("examMessage").textContent=e.message);
-loadExams();
+onAuthStateChanged(auth, user => { if (user) { loadExamCourses().catch(e=>$("examMessage").textContent=e.message); loadExams(); } });
