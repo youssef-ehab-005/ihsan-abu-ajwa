@@ -20,7 +20,7 @@ $("examForm").onsubmit = async e => {
   e.preventDefault();
   const msg=$("examMessage"); msg.textContent="جارٍ إنشاء الامتحان...";
   try {
-    const x=await api("admin-create",{title:$("examTitle").value.trim(),courseId:$("examCourse").value,durationMinutes:Number($("examDuration").value),maxAttempts:Number($("examAttempts").value),startAt:$("examStart").value || null,endAt:$("examEnd").value || null,published:$("examPublished").checked,questions:parseQuestions()});
+    const x=await api("admin-create",{title:$("examTitle").value.trim(),courseId:$("examCourse").value,durationMinutes:Number($("examDuration").value),maxAttempts:Number($("examAttempts").value),startAt:$("examStart").value ? new Date($("examStart").value).toISOString() : null,endAt:$("examEnd").value ? new Date($("examEnd").value).toISOString() : null,published:$("examPublished").checked,questions:parseQuestions()});
     msg.textContent="تم إنشاء الامتحان بنجاح. رقم الامتحان: "+x.examId;
     e.target.reset(); $("examAttempts").value="1"; $("examDuration").value="30"; $("examPublished").checked=true;
     loadExams();
