@@ -21,7 +21,7 @@ async function getFirebaseUser(req) {
     const publicKey = require("crypto").createPublicKey({key:jwk, format:"jwk"});
     const valid = require("crypto").verify("RSA-SHA256", Buffer.from(parts[0]+"."+parts[1]), publicKey, Buffer.from(parts[2], "base64url"));
     const now = Math.floor(Date.now()/1000);
-    if (!valid || claims.aud !== (process.env.FIREBASE_PROJECT_ID || "ihsan-abu-ajwa") || claims.iss !== "https://securetoken.google.com/${process.env.FIREBASE_PROJECT_ID || "ihsan-abu-ajwa"}" ||
+    if (!valid || claims.aud !== (process.env.FIREBASE_PROJECT_ID || "ihsan-abu-ajwa") || claims.iss !== `https://securetoken.google.com/${process.env.FIREBASE_PROJECT_ID || "ihsan-abu-ajwa"}` ||
         !claims.sub || claims.sub.length > 128 || !claims.exp || claims.exp <= now ||
         !claims.iat || claims.iat > now + 60) return null;
     return {localId:claims.sub, email:claims.email || ""};
