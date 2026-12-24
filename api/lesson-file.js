@@ -31,9 +31,21 @@ module.exports=async function handler(req,res){
    const encoded=path.split("/").map(encodeURIComponent).join("/");
    const signed=await fetch(SUPABASE_URL+"/storage/v1/object/upload/sign/"+BUCKET+"/"+encoded,{method:"POST",headers:{apikey:SUPABASE_SECRET_KEY,"Content-Type":"application/json"}});
    if(!signed.ok){const detail=await signed.text();console.error("Create lesson signed upload URL failed",signed.status,detail);return res.status(502).json({error:"signed_upload_url_failed",detail:detail.slice(0,300)})}
-   const result=await signed.json();const token=result.token||(result.url&&new URL(result.url,SUPABASE_URL+"/storage/v1").searchParams.get("token"));
+   const result=await signed.json();
+   // Supabase returns a URL relative to the Storage API base ("/object/upload/sign/...").
+   // Match the official SDK behavior: project URL + "/storage/v1" + returned URL.
+   const returnedUrl=String(result.url||"").trim();
+   if(!returnedUrl)return res.status(502).json({error:"signed_upload_url_missing",detail:"Supabase did not return a signed upload URL."});
+   let signedUrl;
+   try{
+    const storageBase=SUPABASE_URL.replace(/\\/+$/,"")+"/storage/v1";
+    signedUrl=/^https?:\\/\\//i.test(returnedUrl)?new URL(returnedUrl).toString():new URL(storageBase+returnedUrl).toString();
+   }catch(parseError){
+    console.error("Invalid Supabase signed upload URL",JSON.stringify({returnedUrl,projectUrl:SUPABASE_URL}),parseError.message);
+    return res.status(502).json({error:"invalid_signed_upload_url",detail:"Supabase returned an invalid signed upload URL."});
+   }
+   const token=new URL(signedUrl).searchParams.get("token");
    if(!token)return res.status(502).json({error:"signed_upload_token_missing"});
-   const signedUrl=SUPABASE_URL+"/storage/v1/object/upload/sign/"+encoded+"?token="+encodeURIComponent(token);
    return res.status(200).json({path,signedUrl});
   }
   const path=String(data.path||"");if(!safePath(path,id))return res.status(400).json({error:"invalid_path"});
