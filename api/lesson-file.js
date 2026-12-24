@@ -1,4 +1,4 @@
-const SUPABASE_URL=(process.env.SUPABASE_URL||"").trim().replace(/^[-–—]\\s*/,"").replace(/\\/+$/,"");
+const SUPABASE_URL=(process.env.SUPABASE_URL||"").trim().replace(/^[-–—]\s*/,"").trim().replace(/\/+$/,"");
 const SUPABASE_SECRET_KEY=process.env.SUPABASE_SECRET_KEY;
 const BUCKET="Lesson-files";
 const MAX_SIZE=8*1024*1024;
