@@ -38,10 +38,16 @@ create table if not exists public.lessons (
   title text not null,
   description text not null default '',
   sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- Private lesson assets are separated so public lesson listings never reveal video URLs or file paths.
+create table if not exists public.lesson_assets (
+  lesson_id text primary key references public.lessons(id) on delete cascade,
   video_url text,
   file_path text,
   file_name text,
-  created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
@@ -96,6 +102,7 @@ alter table public.student_profiles enable row level security;
 alter table public.admins enable row level security;
 alter table public.courses enable row level security;
 alter table public.lessons enable row level security;
+alter table public.lesson_assets enable row level security;
 alter table public.payment_requests enable row level security;
 alter table public.entitlements enable row level security;
 alter table public.academy_settings enable row level security;
@@ -133,6 +140,21 @@ using (
 );
 drop policy if exists "admins manage lessons" on public.lessons;
 create policy "admins manage lessons" on public.lessons for all
+using (public.is_academy_admin()) with check (public.is_academy_admin());
+
+drop policy if exists "students read entitled lesson assets" on public.lesson_assets;
+create policy "students read entitled lesson assets" on public.lesson_assets for select
+using (
+  public.is_academy_admin()
+  or exists (
+    select 1 from public.lessons l
+    join public.entitlements e on e.course_id = l.course_id
+    where l.id = lesson_assets.lesson_id
+      and e.firebase_uid = (select auth.jwt() ->> 'sub')
+  )
+);
+drop policy if exists "admins manage lesson assets" on public.lesson_assets;
+create policy "admins manage lesson assets" on public.lesson_assets for all
 using (public.is_academy_admin()) with check (public.is_academy_admin());
 
 drop policy if exists "students create own payment requests" on public.payment_requests;
