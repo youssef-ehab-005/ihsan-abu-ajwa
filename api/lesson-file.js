@@ -32,7 +32,7 @@ module.exports=async function handler(req,res){
    const ext=type==="application/pdf"?"pdf":type==="application/msword"?"doc":type==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"?"docx":type.split("/")[1].replace("jpeg","jpg");
    const path=id+"/"+Date.now()+"-"+require("crypto").randomUUID()+"."+ext;
    const encoded=path.split("/").map(encodeURIComponent).join("/");
-   const signed=await fetch(SUPABASE_URL+"/storage/v1/object/upload/sign/"+BUCKET+"/"+encoded,{method:"POST",headers:{apikey:SUPABASE_SECRET_KEY,"Content-Type":"application/json"}});
+   const signed=await fetch(SUPABASE_URL+"/storage/v1/object/upload/sign/"+BUCKET+"/"+encoded,{method:"POST",headers:{apikey:SUPABASE_SECRET_KEY,"Content-Type":"application/json"},body:"{}"});
    if(!signed.ok){const detail=await signed.text();console.error("Create lesson signed upload URL failed",signed.status,detail);return res.status(502).json({error:"signed_upload_url_failed",detail:detail.slice(0,300)})}
    const result=await signed.json();
    // Supabase returns a URL relative to the Storage API base ("/object/upload/sign/...").
