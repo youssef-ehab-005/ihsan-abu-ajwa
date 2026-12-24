@@ -1,4 +1,4 @@
-const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_URL = (process.env.SUPABASE_URL || "").trim().replace(/^[-–—]\s*/, "").trim().replace(/\/+$/, "");
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
 
 async function getFirebaseUser(req) {
