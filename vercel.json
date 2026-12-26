@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/__/auth/:path*",
+      "destination": "https://ihsan-abu-ajwa.firebaseapp.com/__/auth/:path*"
+    },
+    {
       "source": "/admin",
       "destination": "/admin.html"
     }
