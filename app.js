@@ -1,4 +1,4 @@
-import {auth,db,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,updateProfile,updateEmail,updatePassword,EmailAuthProvider,reauthenticateWithCredential,sendPasswordResetEmail,setDoc,collection,getDocs,doc,getDoc,addDoc,query,where,serverTimestamp} from "./firebase-client.js";
+import {auth,db,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signOut,updateProfile,updateEmail,updatePassword,EmailAuthProvider,reauthenticateWithCredential,sendPasswordResetEmail,setDoc,collection,getDocs,doc,getDoc,addDoc,query,where,serverTimestamp} from "./firebase-client.js";
 const $=id=>document.getElementById(id);let courses=[],lessons=[],payment={},selectedStage="",selectedGrade="";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function load(){try{const r=await Promise.all([getDocs(collection(db,"courses")),getDocs(collection(db,"lessonsPublic")),getDoc(doc(db,"settings","payment"))]);courses=r[0].docs.map(d=>({id:d.id,...d.data()})).filter(c=>{const stage=String(c.stage||"").replace(/[أإآ]/g,"ا");const subject=String(c.subject||c.section||"").replace(/[أإآ]/g,"ا");return (stage.includes("اعدادي")||stage.includes("ثانوي"))&&subject.includes("فرنس")});lessons=r[1].docs.map(d=>({id:d.id,...d.data()}));payment=r[2].exists()?r[2].data():{};render()}catch(e){console.error(e);$("courseGrid").textContent="تعذر تحميل الكورسات. راجع إعداد Firestore."}}
@@ -13,8 +13,29 @@ $("receipt")?.addEventListener("change",()=>{const file=$("receipt").files[0];co
 $("sendRequest")?.addEventListener("click",async()=>{if(!auth.currentUser){$("requestMessage").textContent="سجّل الدخول أولًا.";return}const file=$("receipt").files[0];if(!file){$("requestMessage").textContent="أرفق الإيصال أولًا.";return}if(file.size>8*1024*1024){$("requestMessage").textContent="الحد الأقصى 8 ميجابايت.";return}let stage="رفع إيصال التحويل";try{const token=await auth.currentUser.getIdToken();const upload=await fetch("/api/upload-receipt",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":file.type},body:file});const result=await upload.json();if(!upload.ok)throw new Error((result.error||"upload_failed")+(result.detail?": "+result.detail:""));stage="حفظ طلب الدفع في Firestore";await addDoc(collection(db,"paymentRequests"),{uid:auth.currentUser.uid,email:auth.currentUser.email,courseId:c.id,courseTitle:c.title,amount:Number(c.price||0),receiptPath:result.path,status:"pending",createdAt:serverTimestamp()});$("requestMessage").textContent="تم إرسال الطلب للمراجعة."}catch(err){console.error("Payment request error:",stage,err);$("requestMessage").textContent="فشل "+stage+" — "+(err.message||"راجع إعدادات الخدمة")}});
 });
 $("closeProfile").onclick=()=>$("profileModal").classList.add("hidden");$("closeModal").onclick=()=>$("authModal").classList.add("hidden");$("closeCourse").onclick=()=>$("courseModal").classList.add("hidden");
-$("authForm").onsubmit=async e=>{e.preventDefault();try{await signInWithEmailAndPassword(auth,$("email").value,$("password").value);$("message").textContent="تم تسجيل الدخول";$("authModal").classList.add("hidden")}catch(err){$("message").textContent="تعذر الدخول: "+err.code}};
-$("registerButton").onclick=async()=>{try{await createUserWithEmailAndPassword(auth,$("email").value,$("password").value);$("message").textContent="تم إنشاء الحساب"}catch(err){$("message").textContent="تعذر إنشاء الحساب: "+err.code}};
+async function saveStudentProfile(user){
+ await setDoc(doc(db,"studentProfiles",user.uid),{
+  name:user.displayName||"",email:user.email||"",photoURL:user.photoURL||"",
+  provider:user.providerData?.[0]?.providerId||"unknown",updatedAt:serverTimestamp()
+ },{merge:true});
+}
+$("googleLoginButton").onclick=async()=>{
+ const button=$("googleLoginButton"),message=$("message");
+ button.disabled=true;message.textContent="جارٍ تسجيل الدخول بحساب Google...";
+ try{
+  const provider=new GoogleAuthProvider();
+  provider.setCustomParameters({prompt:"select_account"});
+  const result=await signInWithPopup(auth,provider);
+  await saveStudentProfile(result.user);
+  message.textContent="تم تسجيل الدخول بنجاح.";
+  $("authModal").classList.add("hidden");
+ }catch(err){
+  console.error("Google sign-in failed:",err);
+  message.textContent=err.code==="auth/popup-closed-by-user"?"تم إغلاق نافذة تسجيل الدخول.":"تعذر تسجيل الدخول بجوجل: "+(err.code||err.message);
+ }finally{button.disabled=false}
+};
+$("authForm").onsubmit=async e=>{e.preventDefault();try{const result=await signInWithEmailAndPassword(auth,$("email").value,$("password").value);await saveStudentProfile(result.user);$("message").textContent="تم تسجيل الدخول";$("authModal").classList.add("hidden")}catch(err){$("message").textContent="تعذر الدخول: "+err.code}};
+$("registerButton").onclick=async()=>{try{const result=await createUserWithEmailAndPassword(auth,$("email").value,$("password").value);await saveStudentProfile(result.user);$("message").textContent="تم إنشاء الحساب"}catch(err){$("message").textContent="تعذر إنشاء الحساب: "+err.code}};
 $("accountButton").onclick=()=>{const menu=$("accountMenu");menu.classList.toggle("hidden");$("accountButton").setAttribute("aria-expanded",String(!menu.classList.contains("hidden")))};
 $("loginAction").onclick=()=>{$("accountMenu").classList.add("hidden");$("authModal").classList.remove("hidden")};
 $("logoutAction").onclick=async()=>{try{await signOut(auth);$("accountMenu").classList.add("hidden")}catch(err){alert("تعذر تسجيل الخروج: "+err.message)}};
