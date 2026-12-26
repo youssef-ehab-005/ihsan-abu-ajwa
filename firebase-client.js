@@ -7,4 +7,4 @@ export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
-export { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut, updateProfile, updateEmail, updatePassword, EmailAuthProvider, reauthenticateWithCredential, sendPasswordResetEmail, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, query, where, serverTimestamp, ref, uploadBytes, getDownloadURL, deleteObject };
+export { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signInWithRedirect, getRedirectResult, signOut, updateProfile, updateEmail, updatePassword, EmailAuthProvider, reauthenticateWithCredential, sendPasswordResetEmail, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, query, where, serverTimestamp, ref, uploadBytes, getDownloadURL, deleteObject };
