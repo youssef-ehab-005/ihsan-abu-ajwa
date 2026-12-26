@@ -5,6 +5,10 @@
       "destination": "https://ihsan-abu-ajwa.firebaseapp.com/__/auth/:path*"
     },
     {
+      "source": "/__/firebase/:path*",
+      "destination": "https://ihsan-abu-ajwa.firebaseapp.com/__/firebase/:path*"
+    },
+    {
       "source": "/admin",
       "destination": "/admin.html"
     }
