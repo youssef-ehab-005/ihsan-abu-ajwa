@@ -1,4 +1,4 @@
-import {auth,db,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signOut,updateProfile,updateEmail,updatePassword,EmailAuthProvider,reauthenticateWithCredential,sendPasswordResetEmail,setDoc,collection,getDocs,doc,getDoc,addDoc,query,where,serverTimestamp} from "./firebase-client.js";
+import {auth,db,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signInWithRedirect,getRedirectResult,signOut,updateProfile,updateEmail,updatePassword,EmailAuthProvider,reauthenticateWithCredential,sendPasswordResetEmail,setDoc,collection,getDocs,doc,getDoc,addDoc,query,where,serverTimestamp} from "./firebase-client.js";
 const $=id=>document.getElementById(id);let courses=[],lessons=[],payment={},selectedStage="",selectedGrade="";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function load(){try{const r=await Promise.all([getDocs(collection(db,"courses")),getDocs(collection(db,"lessonsPublic")),getDoc(doc(db,"settings","payment"))]);courses=r[0].docs.map(d=>({id:d.id,...d.data()})).filter(c=>{const stage=String(c.stage||"").replace(/[أإآ]/g,"ا");const subject=String(c.subject||c.section||"").replace(/[أإآ]/g,"ا");return (stage.includes("اعدادي")||stage.includes("ثانوي"))&&subject.includes("فرنس")});lessons=r[1].docs.map(d=>({id:d.id,...d.data()}));payment=r[2].exists()?r[2].data():{};render()}catch(e){console.error(e);$("courseGrid").textContent="تعذر تحميل الكورسات. راجع إعداد Firestore."}}
@@ -25,7 +25,7 @@ $("googleLoginButton").onclick=async()=>{
  try{
   const provider=new GoogleAuthProvider();
   provider.setCustomParameters({prompt:"select_account"});
-  const result=await signInWithPopup(auth,provider);
+  await signInWithRedirect(auth,provider);
   await saveStudentProfile(result.user);
   message.textContent="تم تسجيل الدخول بنجاح.";
   $("authModal").classList.add("hidden");
@@ -44,6 +44,16 @@ $("profileAction").onclick=async()=>{const u=auth.currentUser;if(!u)return;$("ac
 $("profileForm").onsubmit=async e=>{e.preventDefault();const u=auth.currentUser;if(!u)return;const status=$("profileStatus");status.textContent="جارٍ حفظ البيانات...";try{const name=$("profileName").value.trim(),phone=$("profilePhone").value.trim(),newEmail=$("profileEmailNew").value.trim(),current=$("profileCurrentPassword").value,newPass=$("profileNewPassword").value;await updateProfile(u,{displayName:name});await setDoc(doc(db,"studentProfiles",u.uid),{name,phone,email:u.email||"",updatedAt:serverTimestamp()},{merge:true});if(newEmail||newPass){if(!current)throw new Error("اكتب كلمة المرور الحالية للتحقق قبل تغيير الإيميل أو كلمة المرور.");const credential=EmailAuthProvider.credential(u.email,current);await reauthenticateWithCredential(u,credential);if(newEmail)await updateEmail(u,newEmail);if(newPass)await updatePassword(u,newPass);await setDoc(doc(db,"studentProfiles",u.uid),{email:u.email||newEmail,updatedAt:serverTimestamp()},{merge:true});$("profileEmailCurrent").value=u.email||newEmail} $("accountName").textContent=name||u.email;$("accountButton").title=name||u.email;status.textContent="تم حفظ بيانات الحساب بنجاح."; $("profileCurrentPassword").value="";$("profileNewPassword").value="";$("profileEmailNew").value="";}catch(err){console.error(err);status.textContent="تعذر الحفظ: "+(err.code||err.message);}};
 $("resetPasswordEmail").onclick=async()=>{const u=auth.currentUser;if(!u||!u.email)return;try{await sendPasswordResetEmail(auth,u.email);$("profileStatus").textContent="تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني."}catch(err){$("profileStatus").textContent="تعذر إرسال الرابط: "+err.message}};
 
+getRedirectResult(auth).then(async result=>{
+ if(result?.user){
+  await saveStudentProfile(result.user);
+  $("message").textContent="تم تسجيل الدخول باستخدام Google بنجاح.";
+  $("authModal").classList.add("hidden");
+ }
+}).catch(err=>{
+ console.error("Google redirect sign-in failed:",err);
+ $("message").textContent="تعذر إكمال تسجيل الدخول بجوجل: "+(err.code||err.message);
+});
 onAuthStateChanged(auth,u=>{$("accountName").textContent=u?(u.displayName||u.email||"حساب الطالب"):"حساب الطالب";$("loginAction").classList.toggle("hidden",!!u);$("profileAction").classList.toggle("hidden",!u);$("logoutAction").classList.toggle("hidden",!u);$("accountButton").title=u?(u.displayName||u.email):"تسجيل الدخول أو إنشاء حساب";});
 document.querySelectorAll("[data-stage]").forEach(b=>b.addEventListener("click",()=>{
  selectedStage=b.dataset.stage;selectedGrade="";
