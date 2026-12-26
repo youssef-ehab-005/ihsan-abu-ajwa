@@ -2,7 +2,7 @@
 // Client config is public by design; enforce access with Firebase Security Rules.
 export const firebaseConfig = {
   apiKey: "AIzaSyCRr7RbednQllY4_U_cw6_xWHyQhNGP0-o",
-  authDomain: "ihsan-abu-ajwa.firebaseapp.com",
+  authDomain: "ihsan-abu-ajwa.vercel.app",
   projectId: "ihsan-abu-ajwa",
   storageBucket: "ihsan-abu-ajwa.firebasestorage.app",
   messagingSenderId: "59571445943",
